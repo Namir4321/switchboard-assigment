@@ -1,13 +1,13 @@
 {
   "profile": "full",
-  "startedAt": "2026-12-02T13:25:45.224Z",
+  "startedAt": "2026-12-02T13:33:40.559Z",
   "checks": [
     {
       "level": 1,
       "id": "inbound_complete",
       "max": 4,
       "got": 4,
-      "detail": "173 of 173 genuine messages stored"
+      "detail": "171 of 171 genuine messages stored"
     },
     {
       "level": 1,
@@ -49,7 +49,7 @@
       "id": "ack_speed",
       "max": 1,
       "got": 1,
-      "detail": "p95 acknowledgement 28 ms, 0 first attempts not acknowledged"
+      "detail": "p95 acknowledgement 26 ms, 0 first attempts not acknowledged"
     },
     {
       "level": 1,
@@ -91,7 +91,7 @@
       "id": "crash_inbound_complete",
       "max": 3,
       "got": 3,
-      "detail": "killed at 9 s, down 4 s: 169 of 169 genuine messages stored"
+      "detail": "killed at 12 s, down 4 s: 181 of 181 genuine messages stored"
     },
     {
       "level": 2,
@@ -133,7 +133,7 @@
       "id": "multi_inbound_complete",
       "max": 2,
       "got": 2,
-      "detail": "183 of 183 genuine messages stored"
+      "detail": "171 of 171 genuine messages stored"
     },
     {
       "level": 3,
@@ -247,5 +247,5 @@
       "max": 15
     }
   },
-  "finishedAt": "2026-12-02T13:29:33.363Z"
+  "finishedAt": "2026-12-02T13:37:18.181Z"
 }

@@ -12,18 +12,30 @@
 - **Frontend (`scaffold/web/src/`):** React shared inbox with Mock IdP login, workspace switcher, paginated/filterable conversation list, claim/close/reopen actions, reply composer with live delivery statuses, and WebSocket gap detection + `?after=` reconnect.
 - **Tests (`scaffold/server/test/core.test.ts`):** Unit tests for webhook signature parsing, raw-body HMAC verification, monotonic status transitions, and cookie parsing.
 
+## How it was verified
+
+- `npm run check:full`: **75/75** across Levels 1, 2, 3, and 5 (saved in `CHECK_REPORT.json`).
+- `level4-check.mjs`: **29/29** checks passing against `npm run start:server`.
+- Unit tests (`npm --prefix scaffold/server test`): **4/4** tests passing in `scaffold/server/test/core.test.ts`.
+
 ## What was cut
 
-- **E2E encrypted private notes (`PROTOCOL.md`):** Cut to keep scope focused on reliability, crash recovery, multi-instance failover, and tenant isolation.
+- **E2E encrypted private notes (`PROTOCOL.md`):** Cut to keep scope focused on reliability, crash recovery, multi-instance failover, and tenant isolation. If built, notes would be encrypted in the browser so the server only stores ciphertext; not implemented.
 - **Elasticsearch search & Paybox billing (`BONUS_BILLING.md`):** Cut due to the 2-hour scope.
 
-## Assumptions
+## Assumptions where the brief is silent
 
 - `config.pigeon.apiKeys` defines the known workspaces (`ws_acme`, `ws_globex`).
-- `http://localhost` / `http://127.0.0.1` plain HTTP is used in dev/check environments, so session cookies omit `Secure` and `Domain` attributes so both hosts work.
+- **Sessions:** Stored in Redis (`sess:<sid>`) with a 24-hour (`86400` s) TTL; `http://localhost` / `http://127.0.0.1` plain HTTP is used in dev/check environments, so the `sb_session` cookie omits `Secure` and `Domain` so both hosts work.
+- **Unknown workspace on `POST /__grader/reply`:** Returns `404` (`{ error: 'unknown workspace' }`).
+- **Snapshot for reply/claim-only contacts:** Contacts that were only replied to or claimed (with no inbound messages) appear in `GET /__grader/snapshot` with `inbound: []`.
+- **Failed vs. retried sends:** Non-429 `4xx` responses from Pigeon (and missing workspace API keys) mark the reply `failed` (`sendState: 'dead'`) and emit a `message.status` frame; `5xx` responses, network errors, and 5s request timeouts release the lease and retry with exponential backoff (500 ms to 5 s) without marking `failed`.
 
 ## Known weak spots
 
 - **Non-transactional claim/reply frame emission:** MongoDB runs as a standalone single node (not a replica set), so updating a conversation or inserting an outbox item and calling `emitFrame` are separate writes. A `SIGKILL` right between them can drop the real-time WebSocket notification (though database truth and `/__grader/snapshot` remain intact, and the UI recovers on refresh).
 - **Best-effort `seq` Redis lock:** `emitFrame` uses a 1s TTL Redis lock (`lock:seq:<workspace>`) to keep `seq` allocation and Redis Pub/Sub in strict order; under extreme contention (>1s wait) it falls back to proceeding unlocked, in which case clients rely on gap detection and `?after=` reconnect.
 - **Outbound `429`/`503` cooldown sharing:** The `cooloff:<workspace>` key is shared across instances, which ensures `0` requests during `Retry-After`, though an in-flight request already dispatched before another instance receives `429` could still hit Pigeon concurrently.
+- **Development secret defaults:** `config.ts` contains hardcoded fallback defaults for development secrets (`graderToken`, `pigeon.webhookSecret`, `pigeon.apiKeys`, `oidc.clientSecret`, `paybox.*`) when environment variables are unset.
+- **Header-only grader auth:** `/__grader/*` routes are protected solely by comparing the `x-grader-token` header against `config.graderToken`.
+- **Missing CSRF tokens & login rate limits:** There is no anti-CSRF token middleware on state-changing endpoints beyond `sameSite: 'lax'` on `sb_session`, and no rate limiting on `/auth/login` or `/auth/callback`.
