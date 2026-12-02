@@ -29,7 +29,7 @@ export function createGraderRouter(): Router {
       ]);
 
       const redis = getRedis();
-      const patterns = ['bucket:*', 'cooloff:*', 'outage:*'];
+      const patterns = ['bucket:*', 'cooloff:*', 'outage:*', 'lock:seq:*'];
       for (const pattern of patterns) {
         const keys = await redis.keys(pattern);
         if (keys.length > 0) await redis.del(...keys);
