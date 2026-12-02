@@ -4,14 +4,20 @@ import { config } from './config.js';
 import { getDb } from './db.js';
 import { emitFrame } from './frames.js';
 
-const STATUS_RANK: Record<string, number> = {
+export const STATUS_RANK: Record<string, number> = {
   queued: 1,
   sent: 2,
   delivered: 3,
   failed: 3,
 };
 
-function parseSignature(header: string | undefined): { t: number; v1: string } | null {
+export function canAdvanceStatus(currentStatus: string, nextStatus: string): boolean {
+  const curr = STATUS_RANK[currentStatus] ?? 0;
+  const next = STATUS_RANK[nextStatus] ?? 0;
+  return next > curr;
+}
+
+export function parseSignature(header: string | undefined): { t: number; v1: string } | null {
   if (!header) return null;
   let tStr: string | undefined;
   let v1: string | undefined;
@@ -29,9 +35,14 @@ function parseSignature(header: string | undefined): { t: number; v1: string } |
   return { t: Number(tStr), v1: v1.toLowerCase() };
 }
 
-function verifyHmac(rawBody: Buffer, t: number, v1Hex: string): boolean {
+export function verifyHmac(
+  rawBody: Buffer,
+  t: number,
+  v1Hex: string,
+  secret = config.pigeon.webhookSecret,
+): boolean {
   const signedPayload = Buffer.concat([Buffer.from(`${t}.`, 'utf8'), rawBody]);
-  const expected = crypto.createHmac('sha256', config.pigeon.webhookSecret).update(signedPayload).digest();
+  const expected = crypto.createHmac('sha256', secret).update(signedPayload).digest();
   const actual = Buffer.from(v1Hex, 'hex');
   if (actual.length !== expected.length) return false;
   return crypto.timingSafeEqual(actual, expected);
@@ -126,8 +137,7 @@ export function createWebhookRouter(): Router {
             return res.status(200).json({ ok: true, ignored: true });
           }
 
-          const currentRank = STATUS_RANK[String(existing.status)] ?? 0;
-          if (newRank > currentRank) {
+          if (canAdvanceStatus(String(existing.status), status)) {
             const allowedPrev = status === 'sent' ? ['queued'] : ['queued', 'sent'];
             const update: Record<string, unknown> = { status };
             if (typeof data.message_id === 'string') {
