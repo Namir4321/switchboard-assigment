@@ -3,3 +3,5 @@ dist/
 .env
 .check-logs/
 dump.rdb
+pnpm-lock.yaml
+pnpm-workspace.yaml
